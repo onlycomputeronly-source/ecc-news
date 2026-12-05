@@ -1,0 +1,2 @@
+// Supabase Dashboard > Project Settings > API 값 입력
+window.ECC_CONFIG={SUPABASE_URL:"YOUR_SUPABASE_PROJECT_URL",SUPABASE_ANON_KEY:"YOUR_SUPABASE_ANON_KEY"};
