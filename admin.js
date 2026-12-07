@@ -75,9 +75,29 @@ async function editArticle(id) {
   } catch(err) { say("formmsg","기사 불러오기 실패: "+err.message); }
 }
 async function deleteArticle(id) {
-  if(!confirm("이 기사를 삭제할까요?")) return;
-  try { await resultOrThrow(db.from("articles").delete().eq("id",id)); await listArticles(); }
-  catch(err) { alert("삭제 실패: "+err.message); }
+  if (!confirm("이 기사를 삭제할까요?")) return;
+
+  try {
+    const { data, error } = await db
+      .from("articles")
+      .delete()
+      .eq("id", id)
+      .select("id");
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      throw new Error(
+        "삭제된 기사가 없습니다. Supabase RLS 삭제 권한을 확인해야 합니다."
+      );
+    }
+
+    alert("기사가 정상적으로 삭제되었습니다.");
+    await listArticles();
+
+  } catch (err) {
+    alert("기사 삭제 실패: " + err.message);
+  }
 }
 function resetArticle() {
   $("articleform").reset(); $("articleid").value="";
