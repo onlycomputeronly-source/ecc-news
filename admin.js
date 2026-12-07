@@ -100,11 +100,24 @@ async function deleteArticle(id) {
   }
 }
 function resetArticle() {
-  $("articleform").reset(); $("articleid").value="";
-  $("formtitle").textContent="새 기사 작성"; $("author-id").value="";
-  const select=$("category");
-  [...select.options].forEach(o=>{if(!categories.includes(o.value))o.remove();});
-  say("formmsg","");
+  const form = $("articleform");
+
+  // HTML 기본 초기화 기능을 직접 호출
+  HTMLFormElement.prototype.reset.call(form);
+
+  $("articleid").value = "";
+  $("formtitle").textContent = "새 기사 작성";
+  $("author-id").value = "";
+
+  const select = $("category");
+
+  [...select.options].forEach(o => {
+    if (!categories.includes(o.value)) {
+      o.remove();
+    }
+  });
+
+  say("formmsg", "");
 }
 async function reporters() {
   try {
