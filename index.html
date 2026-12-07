@@ -1,8 +1,33 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>전자중앙통신 | ECC NEWS</title><link rel="stylesheet" href="style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script defer src="app.js"></script></head><body>
-<div class="top"><div class="wrap"><span id="today"></span><span class="quick-links"><a href="reporters.html">기자단</a>　<a href="tips.html">뉴스 제보</a>　<a href="bookmarks.html">북마크</a>　<a href="admin.html">관리자</a></span></div></div>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>전자중앙통신 | ECC NEWS</title><link rel="stylesheet" href="style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script defer src="app.js"></script><style>
+.ecc-shortcuts{margin-top:18px;padding:17px 16px 15px;border:1px solid #dce2e8;background:#fff}
+.ecc-shortcuts-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid #102d43;color:#102d43}
+.ecc-shortcuts-heading strong{font-size:17px}
+.ecc-shortcuts-heading small{font-size:10px;color:#82909b;letter-spacing:.5px}
+.ecc-shortcuts-grid{display:grid;gap:8px}
+.ecc-shortcuts-grid a{display:flex;align-items:center;gap:11px;min-height:54px;padding:8px 10px;border:1px solid #e5e9ed;color:#182b3a;text-decoration:none;background:#fff;transition:background .15s,border-color .15s}
+.ecc-shortcuts-grid a:hover{background:#f4f7f9;border-color:#aebdca}
+.ecc-shortcuts-grid .shortcut-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;background:#102d43;color:#fff;font-size:17px}
+.ecc-shortcuts-grid a b{display:block;font-size:13px}
+.ecc-shortcuts-grid a small{display:block;margin-top:3px;color:#87939d;font-size:10px}
+.ecc-shortcuts-grid .shortcut-arrow{margin-left:auto;color:#9aa6af;font-size:23px}
+@media(max-width:760px){.ecc-shortcuts{margin-top:16px}}
+</style></head><body>
+<div class="top"><div class="wrap"><span id="today"></span><span><a href="admin.html">관리자</a></span></div></div>
 <header class="mast wrap"><a class="brand" href="index.html"><b>ECC</b><span><strong>전자중앙통신</strong><small>ELECTRONIC CENTRAL COMMUNICATION</small></span></a><p>사실을 전하고, 시대를 기록하다.</p></header>
 <nav><div class="wrap nav"><a href="index.html">전체뉴스</a><a data-cat="종합">종합</a><a data-cat="학과">학과</a><a data-cat="학급">학급</a><a data-cat="사회">사회</a><a data-cat="철도">철도</a><a data-cat="게임">게임</a><a data-cat="IT·기술">IT·기술</a><a data-cat="문화·생활">문화·생활</a><form id="search"><input id="q" placeholder="뉴스 검색"><button>⌕</button></form></div></nav>
 <div class="breaking"><div class="wrap"><b>속보</b><a id="breaking" href="#">속보를 불러오는 중입니다.</a></div></div>
 <main class="wrap"><div class="heading"><h2>오늘의 주요 뉴스</h2><small>MAIN NEWS</small></div><section class="lead"><a id="hero" class="hero" href="#"><div><small id="hero-cat">ECC NEWS</small><h1 id="hero-title">뉴스를 불러오고 있습니다.</h1><p id="hero-summary">전자중앙통신의 주요 소식을 전합니다.</p><small id="hero-meta"></small></div></a><div id="side" class="side"></div></section>
-<section class="columns"><div><div class="heading"><h2 id="list-title">최신 뉴스</h2><small>LATEST NEWS</small></div><div id="articles"></div></div><aside><div class="heading"><h2>많이 본 뉴스</h2><small>MOST READ</small></div><div id="popular"></div></aside></section></main>
+<section class="columns"><div><div class="heading"><h2 id="list-title">최신 뉴스</h2><small>LATEST NEWS</small></div><div id="articles"></div></div><aside><div class="heading"><h2>많이 본 뉴스</h2><small>MOST READ</small></div><div id="popular"></div>
+<div class="ecc-shortcuts">
+  <div class="ecc-shortcuts-heading">
+    <strong>ECC 바로가기</strong>
+    <small>QUICK LINKS</small>
+  </div>
+  <div class="ecc-shortcuts-grid">
+    <a href="reporters.html"><span class="shortcut-icon">✎</span><span><b>기자단</b><small>기자 및 구성원 소개</small></span><span class="shortcut-arrow">›</span></a>
+    <a href="tips.html"><span class="shortcut-icon">✉</span><span><b>뉴스 제보</b><small>새로운 소식을 제보하세요</small></span><span class="shortcut-arrow">›</span></a>
+    <a href="bookmarks.html"><span class="shortcut-icon">★</span><span><b>북마크</b><small>저장한 기사 모아보기</small></span><span class="shortcut-arrow">›</span></a>
+  </div>
+</div>
+</aside></section></main>
 <footer><div class="wrap"><strong>전자중앙통신　ECC</strong><p>회사소개　|　편집방침　|　개인정보처리방침　|　이용약관</p><small>전자중앙통신은 가상 프로젝트를 위한 시범 홈페이지이며 실제 언론사 또는 정부기관의 공식 매체가 아닙니다.</small></div></footer></body></html>
