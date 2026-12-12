@@ -32,7 +32,7 @@ async function checkout(e){
   const payload={buyer_name:$("buyer-name").value.trim(),buyer_phone:$("buyer-phone").value.trim(),buyer_email:$("buyer-email").value.trim()||null,shipping_address:$("buyer-address").value.trim(),note:$("buyer-note").value.trim()||null};
   const items=cart.map(x=>({product_id:x.id,quantity:x.qty}));
   const {data:orderId,error}=await db.rpc("ecc_place_order",{p_order:payload,p_items:items});if(error)throw error;
-  cart=[];cartSave();$("checkout-form").reset();$("checkout-msg").textContent="주문이 접수되었습니다. 주문번호: "+order.id;setTimeout(()=>{modal("checkout-modal",false);modal("cart-modal",false)},2200);
+  cart=[];cartSave();$("checkout-form").reset();$("checkout-msg").textContent="주문이 접수되었습니다. 주문번호: "+orderId;setTimeout(()=>{modal("checkout-modal",false);modal("cart-modal",false)},2200);
  }catch(err){$("checkout-msg").textContent="주문 접수 실패: "+(err.message||"오류가 발생했습니다.")}
 }
 document.addEventListener("DOMContentLoaded",()=>{
