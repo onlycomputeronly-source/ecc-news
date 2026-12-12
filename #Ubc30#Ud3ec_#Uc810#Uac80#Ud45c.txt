@@ -1,0 +1,22 @@
+ECC 3.0 배포 점검표
+
+[ ] GitHub 저장소 별도 브랜치/백업 생성
+[ ] Supabase에서 ecc_3.0_migration.sql 실행
+[ ] 기존 config.js 유지 (service_role 키 노출 금지)
+[ ] index.html / app.js 교체
+[ ] article.html / article.js 교체
+[ ] admin.html / admin.js 교체
+[ ] bookmarks.html / bookmarks.js 교체
+[ ] reporters.html / reporters.js 추가
+[ ] tips.html / tips.js 추가
+[ ] polls.html / polls.js 추가
+[ ] content.html / content.js 추가
+[ ] market.html / market.js 추가
+[ ] live.html / live.js 추가
+[ ] newsletter.html / newsletter.js 추가
+[ ] 공개 회원가입/이메일 인증 설정 확인
+[ ] 기존 기사 읽기 및 기사 발행 테스트
+[ ] 관리자 권한과 기자 권한 테스트
+[ ] 댓글 승인 정책 테스트
+[ ] 예약 발행 Edge Function/GitHub Secrets 설정
+[ ] 모바일/데스크톱에서 화면 점검
