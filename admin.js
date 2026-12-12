@@ -1,302 +1,172 @@
 (() => {
 "use strict";
-const C = window.ECC_CONFIG || {};
-const $ = id => document.getElementById(id);
-const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[ch]));
-const say = (id, message) => { const el=$(id); if(el) el.textContent=message || ""; };
-const categories = ["종합","학과","학급","사회","철도","게임","IT·기술","문화·생활"];
-let db, user, role, reporterRows=[];
-
-function showPanel(name) {
-  document.querySelectorAll("[data-tab]").forEach(btn => {
-    const active = btn.dataset.tab === name;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-selected", String(active));
-  });
-  ["articles","reporters","tips","polls","stats"].forEach(key => {
-    const panel=$("tab-"+key);
-    if(panel) panel.hidden = key !== name;
-  });
-  const jobs = {reporters, tips, polls, stats:statsDetail};
-  if(jobs[name]) jobs[name]();
+const C=window.ECC_CONFIG||{},$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const note=(id,t)=>{const e=$(id);if(e)e.textContent=t||""};
+let db,user,role,profiles=[];
+const cats=["종합","학과","학급","사회","철도","게임","IT·기술","문화·생활"];
+async function must(p){const r=await p;if(r.error)throw r.error;return r}
+function canEdit(){return ["admin","editor"].includes(role)}
+function tabs(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));document.querySelectorAll(".tab").forEach(p=>p.hidden=p.id!=="tab-"+name);const f={articles:articles,reporters:reporters,comments:comments,tips:tips,content:content,polls:polls,market:market,newsletter:newsletter,live:live,activity:activity}[name];if(f)f().catch(e=>console.error(e))}
+async function audit(action,entityType,entityId,details={}){try{await db.from("editorial_activity").insert({actor_id:user.id,action,entity_type:entityType,entity_id:entityId,details})}catch(e){console.warn("activity log:",e.message)}}
+async function dashboardStats(){
+ const [a,c]=await Promise.all([
+  must(db.from("articles").select("id,status,review_status")),
+  must(db.from("article_comments").select("id,status"))
+ ]);
+ $("stat-total").textContent=a.data.length;
+ $("stat-published").textContent=a.data.filter(x=>x.status==="published").length;
+ $("stat-pending").textContent=a.data.filter(x=>["submitted","in_review"].includes(x.review_status)).length;
+ $("stat-comments").textContent=c.data.filter(x=>x.status==="pending").length;
 }
-async function resultOrThrow(promise) {
-  const result=await promise;
-  if(result.error) throw result.error;
-  return result;
+function resetArticle(){HTMLFormElement.prototype.reset.call($("article-form"));$("article-id").value="";$("article-form-title").textContent="기사 작성";note("article-msg","")}
+async function articles(){
+ const {data}=await must(db.from("articles").select("*").order("created_at",{ascending:false}).limit(250));
+ $("article-list").innerHTML=(data||[]).map(a=>`<article class="entry"><b>${esc(a.title)}</b><small>${esc(a.category)} · <span class="pill">${esc(a.status)}</span> <span class="pill ${["submitted","in_review"].includes(a.review_status)?"red":""}">${esc(a.review_status||"legacy")}</span> · 조회 ${Number(a.views||0).toLocaleString("ko-KR")}</small><div class="entry-actions"><button class="btn" data-edit-article="${a.id}">수정</button>${canEdit()&&["submitted","in_review"].includes(a.review_status)?`<button class="btn primary" data-approve="${a.id}">승인·발행</button><button class="btn danger" data-reject="${a.id}">반려</button>`:""}<button class="btn" data-history="${a.id}">수정 이력</button></div><div id="history-${a.id}"></div></article>`).join("")||"등록된 기사가 없습니다.";
+ $("article-list").querySelectorAll("[data-edit-article]").forEach(b=>b.onclick=()=>editArticle(b.dataset.editArticle));
+ $("article-list").querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approve(b.dataset.approve));
+ $("article-list").querySelectorAll("[data-reject]").forEach(b=>b.onclick=()=>reject(b.dataset.reject));
+ $("article-list").querySelectorAll("[data-history]").forEach(b=>b.onclick=()=>history(b.dataset.history));
+ await dashboardStats();
 }
-async function loadStats() {
-  const {data}=await resultOrThrow(db.from("articles").select("status"));
-  const rows=data||[];
-  $("total").textContent=rows.length;
-  $("published").textContent=rows.filter(x=>x.status==="published").length;
-  $("drafts").textContent=rows.filter(x=>x.status!=="published").length;
+async function editArticle(id){
+ const {data:a}=await must(db.from("articles").select("*").eq("id",id).single());
+ $("article-id").value=a.id;$("article-title").value=a.title||"";$("article-summary").value=a.summary||"";
+ $("article-category").value=a.category||"종합";$("article-body").value=a.body||"";$("article-featured").checked=!!a.is_featured;
+ $("article-revision-note").value="";$("article-scheduled").value=a.scheduled_at?new Date(a.scheduled_at).toISOString().slice(0,16):"";
+ const mode=a.status==="published"?"published":a.review_status==="submitted"?"submitted":a.scheduled_at?"scheduled":"draft";
+ $("article-mode").value=mode;$("article-form-title").textContent="기사 수정";window.scrollTo({top:0,behavior:"smooth"});
 }
-async function listArticles() {
-  const {data}=await resultOrThrow(db.from("articles")
-    .select("id,title,category,status,created_at,views")
-    .order("created_at",{ascending:false}).limit(200));
-  $("list").innerHTML=(data||[]).map(a=>`
-    <div class="entry">
-      <strong>${esc(a.title)}</strong>
-      <small>${esc(a.category)} · ${esc(a.status)} · 조회 ${Number(a.views)||0} · ${a.created_at?new Date(a.created_at).toLocaleDateString("ko-KR"):""}</small>
-      <div class="entry-actions"><button type="button" data-edit="${esc(a.id)}" class="light">수정</button>
-      <button type="button" data-del="${esc(a.id)}" class="del">삭제</button></div>
-    </div>`).join("") || "기사가 없습니다.";
-  $("list").querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editArticle(b.dataset.edit)));
-  $("list").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>deleteArticle(b.dataset.del)));
-  await loadStats();
+async function approve(id){
+ if(!confirm("이 기사를 승인하고 발행할까요?"))return;
+ try{await must(db.from("articles").update({status:"published",review_status:"approved",reviewed_by:user.id,reviewed_at:new Date().toISOString(),published_at:new Date().toISOString(),scheduled_at:null}).eq("id",id));await audit("approve","article",id);await articles()}
+ catch(e){alert("승인 실패: "+e.message)}
 }
-async function editArticle(id) {
-  try {
-    const {data:a}=await resultOrThrow(db.from("articles").select("*").eq("id",id).single());
-    $("articleid").value=a.id;
-    $("title").value=a.title||"";
-    $("summary").value=a.summary||"";
-    // 이전 카테고리 값도 선택 가능하게 임시 옵션으로 보존
-    const select=$("category");
-    [...select.options].forEach(o=>{if(!categories.includes(o.value))o.remove();});
-    if(a.category && !categories.includes(a.category)) {
-      const legacy=document.createElement("option");
-      legacy.value=a.category; legacy.textContent=`${a.category} (기존 분류)`;
-      select.add(legacy);
-    }
-    select.value=a.category||"종합";
-    $("status").value=a.status==="published"?"published":"draft";
-    $("body").value=a.body||"";
-    $("featured").checked=!!a.is_featured;
-    $("author-name").value=a.author_name||"";
-    $("author-id").value=a.author_id||"";
-    $("formtitle").textContent="기사 수정";
-    say("formmsg","수정할 내용을 바꾼 뒤 저장하기를 누르세요.");
-    window.scrollTo({top:0,behavior:"smooth"});
-  } catch(err) { say("formmsg","기사 불러오기 실패: "+err.message); }
+async function reject(id){
+ const reason=prompt("반려 사유를 입력해 주세요.");if(reason===null)return;
+ try{await must(db.from("articles").update({status:"draft",review_status:"rejected",review_note:reason,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",id));await audit("reject","article",id,{reason});await articles()}
+ catch(e){alert("반려 실패: "+e.message)}
 }
-async function deleteArticle(id) {
-  if (!confirm("이 기사를 삭제할까요?")) return;
-
-  try {
-    const { data, error } = await db
-      .from("articles")
-      .delete()
-      .eq("id", id)
-      .select("id");
-
-    if (error) throw error;
-
-    if (!data || data.length === 0) {
-      throw new Error(
-        "삭제된 기사가 없습니다. Supabase RLS 삭제 권한을 확인해야 합니다."
-      );
-    }
-
-    alert("기사가 정상적으로 삭제되었습니다.");
-    await listArticles();
-
-  } catch (err) {
-    alert("기사 삭제 실패: " + err.message);
-  }
+async function history(id){
+ const el=$("history-"+id);
+ if(el.dataset.loaded==="1"){el.hidden=!el.hidden;return}
+ try{const {data}=await must(db.from("article_revisions").select("id,revision_note,created_at,editor_id,snapshot").eq("article_id",id).order("created_at",{ascending:false}).limit(15));
+ el.innerHTML=(data||[]).map(r=>`<div class="entry"><small>${new Date(r.created_at).toLocaleString("ko-KR")} · ${esc(r.revision_note||"수정")}</small><p><b>${esc(r.snapshot?.title||"이전 버전")}</b></p><details><summary>이전 원문 보기</summary><pre style="white-space:pre-wrap">${esc(r.snapshot?.body||"")}</pre></details></div>`).join("")||'<small>기록된 수정 이력이 없습니다.</small>';el.dataset.loaded="1"
+ }catch(e){el.textContent="수정 이력 조회 실패: "+e.message}
 }
-function resetArticle() {
-  const form = $("articleform");
-
-  // HTML 기본 초기화 기능을 직접 호출
-  HTMLFormElement.prototype.reset.call(form);
-
-  $("articleid").value = "";
-  $("formtitle").textContent = "새 기사 작성";
-  $("author-id").value = "";
-
-  const select = $("category");
-
-  [...select.options].forEach(o => {
-    if (!categories.includes(o.value)) {
-      o.remove();
-    }
-  });
-
-  say("formmsg", "");
+async function saveArticle(e){
+ e.preventDefault();note("article-msg","저장 중…");
+ try{
+  const id=$("article-id").value,file=$("article-image").files[0],mode=$("article-mode").value;
+  if(mode==="published"&&!canEdit())throw Error("기자는 직접 발행할 수 없습니다. 편집 검토를 요청해 주세요.");
+  let cover_url;
+  if(file){if(file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("JPG·PNG·WEBP, 5MB 이하 이미지를 등록해 주세요.");
+   const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=`${user.id}/${crypto.randomUUID()}.${ext}`;
+   await must(db.storage.from("article-images").upload(path,file));cover_url=db.storage.from("article-images").getPublicUrl(path).data.publicUrl}
+  const payload={title:$("article-title").value.trim(),summary:$("article-summary").value.trim(),category:$("article-category").value,body:$("article-body").value.trim(),is_featured:$("article-featured").checked,revision_note:$("article-revision-note").value.trim(),updated_at:new Date().toISOString()};
+  if(mode==="published"){payload.status="published";payload.review_status="approved";payload.scheduled_at=null;payload.published_at=new Date().toISOString();payload.reviewed_by=user.id;payload.reviewed_at=new Date().toISOString()}
+  else if(mode==="scheduled"){if(!canEdit())throw Error("예약 발행은 편집자 또는 관리자만 설정할 수 있습니다.");if(!$("article-scheduled").value)throw Error("예약 발행 시각을 입력해 주세요.");const when=new Date($("article-scheduled").value);if(when<=new Date())throw Error("예약 시각은 현재 이후로 설정해 주세요.");payload.status="draft";payload.review_status="approved";payload.scheduled_at=when.toISOString()}
+  else if(mode==="submitted"){payload.status="draft";payload.review_status="submitted";payload.scheduled_at=null}
+  else{payload.status="draft";payload.review_status="draft";payload.scheduled_at=null}
+  if(cover_url)payload.cover_url=cover_url;
+  if(payload.is_featured&&canEdit())await must(db.from("articles").update({is_featured:false}).eq("is_featured",true));
+  let saved;
+  if(id)saved=await must(db.from("articles").update(payload).eq("id",id).select("id").maybeSingle());
+  else{payload.author_id=user.id;payload.author_name=profiles.find(p=>p.id===user.id)?.display_name||user.user_metadata?.name||user.email;saved=await must(db.from("articles").insert(payload).select("id").single())}
+  if(id&&!saved.data)throw Error("수정된 기사가 없습니다. 권한을 확인해 주세요.");
+  const entityId=id||saved.data.id;await audit(id?"update":"create","article",entityId,{mode});
+  note("article-msg",mode==="submitted"?"편집국 검토 요청을 보냈습니다.":mode==="scheduled"?"예약 발행으로 저장했습니다.":mode==="published"?"기사를 발행했습니다.":"임시 저장했습니다.");
+  resetArticle();await articles();
+ }catch(e){note("article-msg","저장 실패: "+e.message)}
 }
-async function reporters() {
-  try {
-    const {data}=await resultOrThrow(db.from("profiles").select("*").order("display_name"));
-    reporterRows=data||[];
-    $("reporter-admin-list").innerHTML=reporterRows.map(r=>`
-      <div class="entry"><b>${esc(r.display_name||"기자")}</b>
-      <small>${esc(r.department||"부서 미지정")} · ${esc(r.position||"직책 미지정")} · ${esc(r.role||"")}</small>
-      <div class="entry-actions"><button type="button" class="light" data-r-edit="${esc(r.id)}">수정</button></div></div>`).join("")||"등록된 기자 프로필이 없습니다.";
-    $("r-user").innerHTML='<option value="">계정 선택</option>'+reporterRows.map(r=>
-      `<option value="${esc(r.id)}">${esc(r.display_name||r.id)} (${esc(r.role||"reporter")})</option>`).join("");
-    $("author-id").innerHTML='<option value="">현재 로그인 계정</option>'+reporterRows
-      .filter(r=>["admin","editor","reporter"].includes(r.role))
-      .map(r=>`<option value="${esc(r.id)}">${esc(r.display_name||"기자")}</option>`).join("");
-    $("reporter-admin-list").querySelectorAll("[data-r-edit]").forEach(b=>b.addEventListener("click",()=>{
-      const r=reporterRows.find(x=>x.id===b.dataset.rEdit); if(!r)return;
-      $("r-id").value=r.id; $("r-user").value=r.id; $("r-name").value=r.display_name||"";
-      $("r-dept").value=r.department||""; $("r-title").value=r.position||"";
-      $("r-beat").value=r.beat||""; $("r-photo").value=r.photo_url||"";
-      $("r-bio").value=r.bio||""; $("r-public").checked=r.is_public!==false;
-    }));
-  } catch(err) { say("reporter-admin-list","기자 목록을 불러오지 못했습니다: "+err.message); }
+async function reporters(){
+ const {data}=await must(db.from("profiles").select("id,display_name,role,department,position,beat,photo_url,bio,is_public").order("display_name"));
+ profiles=data||[];$("reporter-id").innerHTML='<option value="">기존 계정 선택</option>'+profiles.map(p=>`<option value="${p.id}">${esc(p.display_name||p.id)} · ${esc(p.role)}</option>`).join("");
+ $("reporter-list").innerHTML=profiles.map(p=>`<div class="entry"><b>${esc(p.display_name||"기자")}</b><small>${esc(p.department||"부서 미지정")} · ${esc(p.position||"직책 미지정")} · ${esc(p.role)} · ${p.is_public?"공개":"비공개"}</small><button class="btn" data-profile="${p.id}">편집</button></div>`).join("")||"등록 기자가 없습니다.";
+ $("reporter-list").querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{const p=profiles.find(x=>x.id===b.dataset.profile);$("reporter-id").value=p.id;$("reporter-name").value=p.display_name||"";$("reporter-dept").value=p.department||"";$("reporter-position").value=p.position||"";$("reporter-beat").value=p.beat||"";$("reporter-photo").value=p.photo_url||"";$("reporter-bio").value=p.bio||"";$("reporter-public").checked=p.is_public!==false});
 }
-async function tips() {
-  try {
-    const {data}=await resultOrThrow(db.from("news_tips").select("*").order("created_at",{ascending:false}).limit(100));
-    $("tip-admin-list").innerHTML=(data||[]).map(t=>`
-      <div class="entry"><b>${esc(t.title||"제목 없는 제보")}</b>
-      <p>${esc(t.body||t.content||"")}</p>
-      <small>${esc(t.sender_name||"익명")} · ${esc(t.contact||"연락처 없음")} · ${esc(t.status||"접수")}</small>
-      <div class="entry-actions"><button type="button" class="light" data-tip="${esc(t.id)}" data-status="reviewing">검토 중</button>
-      <button type="button" class="light" data-tip="${esc(t.id)}" data-status="closed">종료</button></div></div>`).join("")||"접수된 제보가 없습니다.";
-    $("tip-admin-list").querySelectorAll("[data-tip]").forEach(b=>b.addEventListener("click",async()=>{
-      try { await resultOrThrow(db.from("news_tips").update({status:b.dataset.status}).eq("id",b.dataset.tip)); await tips(); }
-      catch(err) { alert("제보 상태 변경 실패: "+err.message); }
-    }));
-  } catch(err) { $("tip-admin-list").textContent="제보 목록을 불러오지 못했습니다: "+err.message; }
+async function saveReporter(e){
+ e.preventDefault();if(role!=="admin"){note("reporter-msg","기자 정보 수정은 관리자 권한이 필요합니다.",true);return}
+ const id=$("reporter-id").value;if(!id){note("reporter-msg","먼저 연결된 계정을 선택해 주세요.");return}
+ try{await must(db.from("profiles").update({display_name:$("reporter-name").value.trim(),department:$("reporter-dept").value.trim(),position:$("reporter-position").value.trim(),beat:$("reporter-beat").value.trim(),photo_url:$("reporter-photo").value.trim(),bio:$("reporter-bio").value.trim(),is_public:$("reporter-public").checked}).eq("id",id));await audit("update","profile",id);note("reporter-msg","기자 프로필을 저장했습니다.");await reporters()}
+ catch(e){note("reporter-msg","저장 실패: "+e.message)}
 }
-async function polls() {
-  try {
-    const {data}=await resultOrThrow(db.from("polls").select("*,poll_options(*)").order("created_at",{ascending:false}));
-    $("poll-admin-list").innerHTML=(data||[]).map(p=>`
-      <div class="entry"><b>${esc(p.question)}</b><small>${p.active?"공개":"비공개"} · ${(p.poll_options||[]).length}개 항목</small>
-      <div class="entry-actions"><button type="button" class="light" data-poll="${esc(p.id)}">${p.active?"비공개 전환":"공개 전환"}</button>
-      <button type="button" class="del" data-poll-del="${esc(p.id)}">삭제</button></div></div>`).join("")||"등록된 투표가 없습니다.";
-    $("poll-admin-list").querySelectorAll("[data-poll]").forEach(b=>b.addEventListener("click",async()=>{
-      const p=data.find(x=>x.id===b.dataset.poll); if(!p)return;
-      try { await resultOrThrow(db.from("polls").update({active:!p.active}).eq("id",p.id)); await polls(); }
-      catch(err) { alert("투표 변경 실패: "+err.message); }
-    }));
-    $("poll-admin-list").querySelectorAll("[data-poll-del]").forEach(b=>b.addEventListener("click",async()=>{
-      if(!confirm("투표를 삭제할까요?"))return;
-      try { await resultOrThrow(db.from("polls").delete().eq("id",b.dataset.poll)); await polls(); }
-      catch(err) { alert("투표 삭제 실패: "+err.message); }
-    }));
-  } catch(err) { say("poll-admin-list","투표 목록 오류: "+err.message); }
+async function comments(){
+ const {data}=await must(db.from("article_comments").select("id,article_id,user_id,body,status,created_at,articles(title)").order("created_at",{ascending:false}).limit(100));
+ $("comment-admin-list").innerHTML=(data||[]).map(c=>`<div class="entry"><b>${esc(c.articles?.title||"기사")}</b><p>${esc(c.body)}</p><small>${new Date(c.created_at).toLocaleString("ko-KR")} · ${esc(c.status)}</small><div class="entry-actions"><button class="btn primary" data-comment-approve="${c.id}">공개 승인</button><button class="btn danger" data-comment-delete="${c.id}">삭제</button></div></div>`).join("")||"댓글이 없습니다.";
+ $("comment-admin-list").querySelectorAll("[data-comment-approve]").forEach(b=>b.onclick=async()=>{try{await must(db.from("article_comments").update({status:"approved"}).eq("id",b.dataset.commentApprove));await comments();await dashboardStats()}catch(e){alert(e.message)}});
+ $("comment-admin-list").querySelectorAll("[data-comment-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("댓글을 삭제할까요?"))return;try{await must(db.from("article_comments").delete().eq("id",b.dataset.commentDelete));await comments();await dashboardStats()}catch(e){alert(e.message)}});
 }
-async function statsDetail() {
-  try {
-    const [{data:arts},{data:tipsData}]=await Promise.all([
-      resultOrThrow(db.from("articles").select("title,views,created_at,status").order("views",{ascending:false}).limit(20)),
-      resultOrThrow(db.from("news_tips").select("id"))
-    ]);
-    $("stats-detail").innerHTML=`<p>접수 제보: ${(tipsData||[]).length}건</p>`+
-      (arts||[]).map(a=>`<div class="entry">${esc(a.title)} <b>${Number(a.views)||0}회</b></div>`).join("");
-  } catch(err) { $("stats-detail").textContent="통계 조회 실패: "+err.message; }
+async function tips(){
+ const {data}=await must(db.from("news_tips").select("*").order("created_at",{ascending:false}).limit(150));
+ $("tips-list").innerHTML=(data||[]).map(t=>`<div class="entry"><b>${esc(t.title||"제목 없는 제보")}</b><p>${esc(t.body||"")}</p><small>${esc(t.sender_name||"익명")} · ${esc(t.contact||"연락처 없음")} · ${esc(t.status||"received")} · ${new Date(t.created_at).toLocaleString("ko-KR")}</small><div class="entry-actions"><button class="btn" data-tip-status="${t.id}" data-status="reviewing">검토 중</button><button class="btn" data-tip-status="${t.id}" data-status="closed">종료</button></div></div>`).join("")||"접수된 제보가 없습니다.";
+ $("tips-list").querySelectorAll("[data-tip-status]").forEach(b=>b.onclick=async()=>{try{await must(db.from("news_tips").update({status:b.dataset.status}).eq("id",b.dataset.tipStatus));await audit("status","news_tip",b.dataset.tipStatus,{status:b.dataset.status});await tips()}catch(e){alert(e.message)}});
 }
-async function saveArticle(e) {
-  e.preventDefault(); say("formmsg","저장 중…");
-  try {
-    const id=$("articleid").value, file=$("image").files[0];
-    let cover_url;
-    if(file) {
-      if(file.size>5*1024*1024) throw new Error("이미지는 5MB 이하로 등록하세요.");
-      if(!["image/jpeg","image/png","image/webp"].includes(file.type)) throw new Error("JPG, PNG, WEBP 이미지만 업로드할 수 있습니다.");
-      const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
-      const path=`${user.id}/${crypto.randomUUID()}.${ext}`;
-      await resultOrThrow(db.storage.from("article-images").upload(path,file));
-      cover_url=db.storage.from("article-images").getPublicUrl(path).data.publicUrl;
-    }
-    const payload={
-      title:$("title").value.trim(), summary:$("summary").value.trim(),
-      category:$("category").value, status:$("status").value,
-      body:$("body").value, author_id:$("author-id").value||user.id,
-      author_name:$("author-name").value.trim()||user.user_metadata?.name||user.email,
-      is_featured:$("featured").checked, updated_at:new Date().toISOString()
-    };
-    if(cover_url) payload.cover_url=cover_url;
-    if(payload.is_featured) await resultOrThrow(db.from("articles").update({is_featured:false}).eq("is_featured",true));
-    if(id) {
-      const {data,error}=await db.from("articles").update(payload).eq("id",id).select("id").maybeSingle();
-      if(error) throw error;
-      if(!data) throw new Error("수정된 행이 없습니다. 로그인 권한 또는 Supabase RLS 정책을 확인해야 합니다.");
-    } else {
-      await resultOrThrow(db.from("articles").insert(payload));
-    }
-    say("formmsg",id?"기사를 수정했습니다.":"기사를 등록했습니다.");
-    resetArticle(); await listArticles();
-  } catch(err) { say("formmsg","저장 실패: "+err.message); }
+async function content(){
+ const {data}=await must(db.from("content_items").select("*").order("created_at",{ascending:false}).limit(150));
+ $("content-list").innerHTML=(data||[]).map(x=>`<div class="entry"><b>${esc(x.title)}</b><small>${esc(x.content_type)} · ${esc(x.status)} · ${new Date(x.created_at).toLocaleDateString("ko-KR")}</small><div class="entry-actions"><button class="btn" data-content-edit="${x.id}">편집</button><button class="btn danger" data-content-delete="${x.id}">삭제</button></div></div>`).join("")||"등록 콘텐츠가 없습니다.";
+ $("content-list").querySelectorAll("[data-content-edit]").forEach(b=>b.onclick=()=>{const x=data.find(v=>v.id===b.dataset.contentEdit);$("content-id").value=x.id;$("content-type").value=x.content_type;$("content-title").value=x.title;$("content-summary").value=x.summary||"";$("content-body").value=x.body||"";$("content-image").value=x.image_url||"";$("content-url").value=x.content_url||"";$("content-article").value=x.article_id||"";$("content-status").value=x.status});
+ $("content-list").querySelectorAll("[data-content-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("콘텐츠를 삭제할까요?"))return;try{await must(db.from("content_items").delete().eq("id",b.dataset.contentDelete));await content()}catch(e){alert(e.message)}});
 }
-async function saveReporter(e) {
-  e.preventDefault();
-  const id=$("r-user").value||$("r-id").value;
-  if(!id) { say("reporter-msg","연결할 Supabase 사용자 계정을 선택하세요."); return; }
-  const payload={
-    id, display_name:$("r-name").value.trim(), department:$("r-dept").value.trim(),
-    position:$("r-title").value.trim(), beat:$("r-beat").value.trim(),
-    photo_url:$("r-photo").value.trim(), bio:$("r-bio").value.trim(),
-    is_public:$("r-public").checked
-  };
-  try {
-    await resultOrThrow(db.from("profiles").upsert(payload));
-    say("reporter-msg","기자 정보를 저장했습니다."); $("reporter-form").reset(); $("r-id").value=""; await reporters();
-  } catch(err) { say("reporter-msg","저장 실패: "+err.message); }
+async function polls(){
+ const {data}=await must(db.from("polls").select("*,poll_options(*)").order("created_at",{ascending:false}).limit(100));
+ $("poll-list").innerHTML=(data||[]).map(p=>`<div class="entry"><b>${esc(p.question)}</b><small>${p.active?"공개":"비공개"} · ${(p.poll_options||[]).length}개 선택지</small><div class="entry-actions"><button class="btn" data-poll-toggle="${p.id}" data-active="${p.active}">${p.active?"비공개":"공개"}</button><button class="btn danger" data-poll-delete="${p.id}">삭제</button></div></div>`).join("")||"투표가 없습니다.";
+ $("poll-list").querySelectorAll("[data-poll-toggle]").forEach(b=>b.onclick=async()=>{try{await must(db.from("polls").update({active:b.dataset.active!=="true"}).eq("id",b.dataset.pollToggle));await polls()}catch(e){alert(e.message)}});
+ $("poll-list").querySelectorAll("[data-poll-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("투표를 삭제할까요?"))return;try{await must(db.from("polls").delete().eq("id",b.dataset.pollDelete));await polls()}catch(e){alert(e.message)}});
 }
-async function startSession() {
-  const {data:{session},error}=await db.auth.getSession();
-  if(error) throw error;
-  if(session) { user=session.user; await showDashboard(); }
+async function savePoll(e){
+ e.preventDefault();try{const labels=$("poll-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(labels.length<2)throw Error("선택지를 두 개 이상 입력해 주세요.");
+ const {data:p}=await must(db.from("polls").insert({question:$("poll-question").value.trim(),ends_at:$("poll-end").value?new Date($("poll-end").value).toISOString():null,active:true,created_by:user.id}).select().single());
+ await must(db.from("poll_options").insert(labels.map((label,i)=>({poll_id:p.id,label,sort_order:i}))));$("poll-form").reset();note("poll-msg","투표를 생성했습니다.");await polls()
+ }catch(e){note("poll-msg","생성 실패: "+e.message)}}
+async function market(){
+ const {data}=await must(db.from("market_quotes").select("*").order("as_of",{ascending:false}).limit(100));
+ $("market-list").innerHTML=(data||[]).map(q=>`<div class="entry"><b>${esc(q.name)} (${esc(q.symbol)})</b><small>${Number(q.price).toLocaleString("ko-KR")} · ${q.change_percent==null?"":Number(q.change_percent).toFixed(2)+"%"} · ${esc(q.source)} · ${new Date(q.as_of).toLocaleString("ko-KR")}</small></div>`).join("")||"등록된 경제 지표가 없습니다.";
 }
-async function showDashboard() {
-  const {data:p,error}=await db.from("profiles").select("role").eq("id",user.id).single();
-  if(error) { say("loginmsg","계정 권한 확인 실패: "+error.message); return; }
-  role=p?.role;
-  if(!["admin","editor","reporter"].includes(role)) {
-    say("loginmsg","뉴스룸 권한이 없는 계정입니다."); await db.auth.signOut(); return;
-  }
-  $("login").hidden=true; $("dashboard").hidden=false;
-  if(role==="reporter") {
-    document.querySelectorAll('[data-tab="reporters"],[data-tab="tips"],[data-tab="polls"],[data-tab="stats"]').forEach(b=>b.hidden=true);
-  }
-  await listArticles();
-  if(role!=="reporter") await reporters();
-  showPanel("articles");
+async function saveMarket(e){
+ e.preventDefault();try{const p={symbol:$("market-symbol").value.trim().toUpperCase(),name:$("market-name").value.trim(),price:Number($("market-price").value),change_value:$("market-change").value===""?null:Number($("market-change").value),change_percent:$("market-percent").value===""?null:Number($("market-percent").value),source:$("market-source").value.trim(),as_of:new Date($("market-asof").value).toISOString(),is_visible:true,created_by:user.id};
+ await must(db.from("market_quotes").insert(p));$("market-form").reset();note("market-msg","경제 지표를 등록했습니다.");await market()
+ }catch(e){note("market-msg","등록 실패: "+e.message)}}
+async function newsletter(){
+ const {data}=await must(db.from("newsletter_subscribers").select("email,status,created_at").order("created_at",{ascending:false}).limit(500));
+ $("newsletter-list").innerHTML=(data||[]).map(x=>`<div class="entry">${esc(x.email)} <span class="pill">${esc(x.status)}</span><small>${new Date(x.created_at).toLocaleString("ko-KR")}</small></div>`).join("")||"구독자가 없습니다.";
 }
-document.addEventListener("DOMContentLoaded",async()=>{
-  try {
-    if(!window.supabase || !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) throw new Error("config.js의 Supabase URL과 anon key 설정을 확인하세요.");
-    db=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
-    $("loginform").addEventListener("submit",async e=>{
-      e.preventDefault(); say("loginmsg","로그인 중…");
-      try {
-        const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-        if(error) throw error; user=data.user; await showDashboard();
-      } catch(err) { say("loginmsg","로그인 실패: "+err.message); }
-    });
-    $("logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
-    $("reset").addEventListener("click",resetArticle);
-    $("articleform").addEventListener("submit",saveArticle);
-    $("reporter-form").addEventListener("submit",saveReporter);
-    $("r-reset").addEventListener("click",()=>{$("reporter-form").reset();$("r-id").value="";say("reporter-msg","");});
-    document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>showPanel(btn.dataset.tab)));
-    $("breakingform").addEventListener("submit",async e=>{
-      e.preventDefault();
-      try {
-        await resultOrThrow(db.from("breaking_news").update({active:false}).eq("active",true));
-        await resultOrThrow(db.from("breaking_news").insert({text:$("breakingtext").value.trim(),active:true,created_by:user.id}));
-        say("breakingmsg","속보를 게시했습니다."); $("breakingtext").value="";
-      } catch(err) { say("breakingmsg","속보 게시 실패: "+err.message); }
-    });
-    $("clearbreaking").addEventListener("click",async()=>{
-      try { await resultOrThrow(db.from("breaking_news").update({active:false}).eq("active",true)); say("breakingmsg","속보를 해제했습니다."); }
-      catch(err) { say("breakingmsg","속보 해제 실패: "+err.message); }
-    });
-    $("poll-form").addEventListener("submit",async e=>{
-      e.preventDefault();
-      const labels=$("poll-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-      if(labels.length<2) { say("poll-admin-msg","선택 항목을 두 개 이상 입력하세요."); return; }
-      try {
-        const {data:p}=await resultOrThrow(db.from("polls").insert({
-          question:$("poll-question").value.trim(),
-          ends_at:$("poll-end").value?new Date($("poll-end").value).toISOString():null,
-          active:$("poll-active").checked,created_by:user.id
-        }).select().single());
-        await resultOrThrow(db.from("poll_options").insert(labels.map((label,i)=>({poll_id:p.id,label,sort_order:i}))));
-        say("poll-admin-msg","투표를 생성했습니다."); $("poll-form").reset(); await polls();
-      } catch(err) { say("poll-admin-msg","투표 생성 실패: "+err.message); }
-    });
-    await startSession();
-  } catch(err) { say("loginmsg","초기화 오류: "+err.message); }
-});
+async function live(){
+ const {data}=await must(db.from("live_events").select("*").order("created_at",{ascending:false}).limit(100));
+ $("live-event-select").innerHTML=(data||[]).map(x=>`<option value="${x.id}">${esc(x.title)} · ${esc(x.status)}</option>`).join("");
+ $("live-admin-list").innerHTML=(data||[]).map(x=>`<div class="entry"><b>${esc(x.title)}</b><small>${esc(x.status)} · ${new Date(x.created_at).toLocaleString("ko-KR")}</small><div class="entry-actions"><button class="btn" data-live-status="${x.id}" data-status="live">라이브 시작</button><button class="btn" data-live-status="${x.id}" data-status="ended">종료</button><button class="btn danger" data-live-delete="${x.id}">삭제</button></div></div>`).join("")||"등록된 이벤트가 없습니다.";
+ $("live-admin-list").querySelectorAll("[data-live-status]").forEach(b=>b.onclick=async()=>{try{await must(db.from("live_events").update({status:b.dataset.status,updated_at:new Date().toISOString()}).eq("id",b.dataset.liveStatus));await live()}catch(e){alert(e.message)}});
+ $("live-admin-list").querySelectorAll("[data-live-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("라이브 이벤트를 삭제할까요?"))return;try{await must(db.from("live_events").delete().eq("id",b.dataset.liveDelete));await live()}catch(e){alert(e.message)}});
+}
+async function saveLiveEvent(e){
+ e.preventDefault();try{const {data}=await must(db.from("live_events").insert({title:$("live-title").value.trim(),summary:$("live-summary").value.trim(),status:$("live-status").value,created_by:user.id}).select().single());$("live-event-form").reset();note("live-event-msg","라이브 이벤트를 등록했습니다.");await audit("create","live_event",data.id);await live()}catch(e){note("live-event-msg","이벤트 등록 실패: "+e.message)}
+}
+async function saveLiveUpdate(e){
+ e.preventDefault();try{await must(db.from("live_updates").insert({event_id:$("live-event-select").value,body:$("live-update-body").value.trim(),status:$("live-update-status").value,created_by:user.id}));$("live-update-form").reset();note("live-update-msg","타임라인 업데이트를 등록했습니다.");await live()}catch(e){note("live-update-msg","업데이트 등록 실패: "+e.message)}
+}
+async function activity(){
+ const {data}=await must(db.from("editorial_activity").select("*").order("created_at",{ascending:false}).limit(100));
+ $("activity-list").innerHTML=(data||[]).map(x=>`<div class="entry"><b>${esc(x.action)} · ${esc(x.entity_type)}</b><small>${new Date(x.created_at).toLocaleString("ko-KR")} · ${esc(x.actor_id||"system")}</small><pre style="white-space:pre-wrap">${esc(JSON.stringify(x.details||{}))}</pre></div>`).join("")||"활동 기록이 없습니다.";
+}
+async function init(){
+ if(!window.supabase||!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY)throw Error("config.js의 Supabase 설정을 확인해 주세요.");
+ db=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+ $("loginform").onsubmit=async e=>{e.preventDefault();note("loginmsg","로그인 중…");try{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;user=data.user;await openDashboard()}catch(e){note("loginmsg","로그인 실패: "+e.message)}};
+ $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
+ $("article-form").onsubmit=saveArticle;$("article-reset").onclick=resetArticle;
+ $("reporter-form").onsubmit=saveReporter;$("content-form").onsubmit=async e=>{e.preventDefault();try{const id=$("content-id").value,p={content_type:$("content-type").value,title:$("content-title").value.trim(),summary:$("content-summary").value.trim(),body:$("content-body").value,image_url:$("content-image").value.trim(),content_url:$("content-url").value.trim(),article_id:$("content-article").value.trim()||null,status:$("content-status").value,created_by:user.id,updated_at:new Date().toISOString()};if(id)await must(db.from("content_items").update(p).eq("id",id));else await must(db.from("content_items").insert(p));$("content-form").reset();$("content-id").value="";note("content-msg","콘텐츠를 저장했습니다.");await content()}catch(e){note("content-msg","저장 실패: "+e.message)}};
+ $("content-reset").onclick=()=>{$("content-form").reset();$("content-id").value=""};
+ $("poll-form").onsubmit=savePoll;$("market-form").onsubmit=saveMarket;$("live-event-form").onsubmit=saveLiveEvent;$("live-update-form").onsubmit=saveLiveUpdate;
+ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tabs(b.dataset.tab));
+ const {data:{session}}=await db.auth.getSession();if(session){user=session.user;await openDashboard()}
+}
+async function openDashboard(){
+ const {data:p,error}=await db.from("profiles").select("role,display_name").eq("id",user.id).single();
+ if(error)throw error;role=p.role;if(!["admin","editor","reporter"].includes(role)){await db.auth.signOut();throw Error("뉴스룸 권한이 없는 계정입니다.")}
+ $("login").hidden=true;$("dashboard").hidden=false;$("role-label").textContent=`${p.display_name||"뉴스룸 사용자"} · ${role}`;
+ if(role==="reporter"){["reporters","comments","tips","polls","market","newsletter","live","activity"].forEach(t=>{const b=document.querySelector(`[data-tab="${t}"]`);if(b)b.hidden=true});$("article-mode").innerHTML='<option value="draft">임시 저장</option><option value="submitted">편집 검토 요청</option>'}
+ else if(role==="editor"){$("market-form").hidden=true;$("reporter-form").hidden=true}
+ await tabs("articles");if(role!=="reporter")await reporters()
+}
+document.addEventListener("DOMContentLoaded",()=>init().catch(e=>{console.error(e);note("loginmsg",e.message)}));
 })();

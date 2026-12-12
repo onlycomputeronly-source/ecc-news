@@ -1,2 +1,13 @@
-const C=window.ECC_CONFIG||{},db=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
-document.addEventListener("DOMContentLoaded",()=>{$("tip-form").onsubmit=async e=>{e.preventDefault();$("tip-msg").textContent="접수 중…";let file=$("tip-file").files[0],attachment_url=null;if(file){if(file.size>8*1024*1024){$("tip-msg").textContent="첨부파일은 8MB 이하로 등록해 주세요.";return}let ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=`tips/${crypto.randomUUID()}.${ext}`,up=await db.storage.from("ecc-submissions").upload(path,file);if(up.error){$("tip-msg").textContent=up.error.message;return}attachment_url=db.storage.from("ecc-submissions").getPublicUrl(path).data.publicUrl}let {error}=await db.from("news_tips").insert({title:$("tip-title").value.trim(),body:$("tip-body").value.trim(),sender_name:$("tip-name").value.trim()||null,contact:$("tip-contact").value.trim()||null,attachment_url});$("tip-msg").textContent=error?"접수 실패: "+error.message:"제보가 접수되었습니다. 검토 후 필요한 경우 연락드리겠습니다.";if(!error)$("tip-form").reset()}});
+(() => {
+const C=window.ECC_CONFIG||{},db=window.supabase?.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
+document.addEventListener("DOMContentLoaded",()=>{
+ $("tip-form").onsubmit=async e=>{e.preventDefault();$("tip-msg").textContent="접수 중…";
+ if(!db){$("tip-msg").textContent="Supabase 설정을 확인해 주세요.";return}
+ const anonymous=$("tip-anon").checked;
+ const payload={title:$("tip-title").value.trim(),body:$("tip-body").value.trim(),sender_name:anonymous?"익명":$("tip-name").value.trim()||"익명",contact:anonymous?"":$("tip-contact").value.trim()};
+ const {error}=await db.from("news_tips").insert(payload);
+ $("tip-msg").textContent=error?"제보 접수 실패: "+error.message:"제보가 정상적으로 접수되었습니다. 편집국에서 검토하겠습니다.";
+ $("tip-msg").style.color=error?"#c92535":"#16734a";if(!error)$("tip-form").reset();
+ };
+});
+})();

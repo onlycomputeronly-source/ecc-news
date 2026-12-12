@@ -1,120 +1,46 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ECC 뉴스룸 관리</title>
-<link rel="stylesheet" href="style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script defer src="admin.js?v=20261207-2"></script>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ECC 뉴스룸 관리 | ECC 3.0</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script defer src="admin.js?v=20261212-3"></script>
 <style>
-.admin-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0}
-.admin-tabs button{border:1px solid #cbd3da;background:#fff;color:#243746;padding:11px 18px;cursor:pointer}
-.admin-tabs button.active{background:#142b45;color:#fff;border-color:#142b45}
-.admin-panel[hidden],[hidden]{display:none!important}
-.admin-form{max-width:760px}
-.admin-message{padding:10px 12px;background:#f2f5f7;border-left:3px solid #142b45;margin-top:12px;white-space:pre-wrap}
-.entry{overflow-wrap:anywhere}
-.entry .entry-actions{margin-top:8px}
-.entry .entry-actions button{margin-right:6px}
-@media(max-width:760px){.admin-tabs button{flex:1 1 42%;padding:12px 8px}.admincols{grid-template-columns:1fr}}
-</style>
-</head>
-<body class="admin">
-<header class="mast wrap">
-<a class="brand" href="index.html"><b>ECC</b><span><strong>전자중앙통신</strong><small>NEWSROOM MANAGEMENT</small></span></a>
-<a href="index.html">홈페이지 보기</a>
-</header>
-<main class="wrap adminmain">
-<section id="login" class="box narrow">
-<h1>뉴스룸 관리자 로그인</h1>
-<form id="loginform">
-<label>이메일<input id="email" type="email" required autocomplete="username"></label>
-<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
-<button type="submit">로그인</button>
-</form><p id="loginmsg" class="admin-message" aria-live="polite"></p>
-</section>
-
+:root{--navy:#14243a;--red:#c92535;--ink:#182333;--muted:#7b8795;--line:#e3e8ed;--bg:#f4f6f8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,"Noto Sans KR",sans-serif}.wrap{width:min(1260px,calc(100% - 32px));margin:auto}.top{background:#101b2b;color:#d7deea;padding:11px 0;font-size:11px}.mast{height:78px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:900;font-size:23px;text-decoration:none;color:var(--ink)}.brand b{background:var(--red);color:white;padding:12px;margin-right:10px}.mast a:last-child{font-size:12px;color:#546276}.panel{background:#fff;border:1px solid var(--line);padding:22px;margin:18px 0}.narrow{max-width:440px;margin:50px auto}.dashhead{display:flex;align-items:center;justify-content:space-between;margin-top:22px}.dashhead h1{margin:5px 0 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.stat{background:#fff;border:1px solid var(--line);padding:17px;font-size:12px;color:var(--muted)}.stat b{display:block;font-size:25px;color:var(--navy);margin-top:7px}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}.tabs button,.btn{border:1px solid #cfd7df;background:white;color:#324358;padding:10px 14px;cursor:pointer;font-weight:700;font-size:12px}.tabs button.active,.btn.primary{background:var(--navy);color:white;border-color:var(--navy)}.tabs button[hidden]{display:none}.tab[hidden],[hidden]{display:none!important}.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(330px,.95fr);gap:16px}.box{border:1px solid var(--line);padding:18px;background:#fff;margin-bottom:15px;min-width:0}.box h2{font-size:17px;margin:0 0 15px}.box h3{font-size:14px}.field{display:block;margin:11px 0;font-size:12px;font-weight:700;color:#536174}.field input,.field select,.field textarea{display:block;width:100%;border:1px solid #d7dee5;background:white;padding:10px;margin-top:6px;color:#182333;font:inherit;font-weight:400}.field textarea{resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.entry{padding:13px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.entry small{display:block;color:#8a95a3;margin:5px 0;font-size:10px}.entry p{font-size:12px;line-height:1.7;white-space:pre-wrap}.entry-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.btn.danger{color:#b42332;border-color:#e7b6bd}.msg{background:#f4f6f8;border-left:3px solid var(--navy);padding:10px;font-size:12px;white-space:pre-wrap}.muted{font-size:11px;color:var(--muted)}.preview{width:48px;height:48px;object-fit:cover;background:#e4e9ef;vertical-align:middle;margin-right:8px}.pill{display:inline-block;padding:4px 7px;background:#edf1f5;color:#4e5c6e;font-size:10px}.pill.red{background:#fae9eb;color:#b42332}@media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.row{grid-template-columns:1fr}.panel{padding:14px}.tabs button{flex:1 1 30%}}
+</style></head><body>
+<div class="top"><div class="wrap">ECC NEWSROOM MANAGEMENT · ECC 3.0</div></div>
+<header class="wrap mast"><a class="brand" href="index.html"><b>ECC</b>전자중앙통신</a><a href="index.html">홈페이지 보기 ↗</a></header>
+<main class="wrap">
+<section id="login" class="panel narrow"><h1>뉴스룸 로그인</h1><form id="loginform"><label class="field">이메일<input id="email" type="email" required autocomplete="username"></label><label class="field">비밀번호<input id="password" type="password" required autocomplete="current-password"></label><button class="btn primary">로그인</button></form><p id="loginmsg" class="msg" aria-live="polite"></p></section>
 <section id="dashboard" hidden>
-<div class="dashhead"><div><small>ECC NEWSROOM</small><h1>뉴스룸 관리</h1></div><button id="logout" class="light" type="button">로그아웃</button></div>
-<div class="stats">
-<div>전체 기사<strong id="total">0</strong></div><div>발행<strong id="published">0</strong></div><div>임시 저장<strong id="drafts">0</strong></div>
-</div>
-<nav class="admin-tabs" aria-label="관리 메뉴">
-<button type="button" data-tab="articles" class="active">기사 관리</button>
-<button type="button" data-tab="reporters">기자 관리</button>
-<button type="button" data-tab="tips">제보 관리</button>
-<button type="button" data-tab="polls">투표 관리</button>
-<button type="button" data-tab="stats">통계</button>
+<div class="dashhead"><div><small class="muted">ECC EDITORIAL SYSTEM</small><h1>뉴스룸 통합 관리</h1></div><div><span id="role-label" class="pill"></span> <button id="logout" class="btn">로그아웃</button></div></div>
+<div class="stats"><div class="stat">전체 기사<b id="stat-total">0</b></div><div class="stat">발행 기사<b id="stat-published">0</b></div><div class="stat">검토 대기<b id="stat-pending">0</b></div><div class="stat">댓글 검토<b id="stat-comments">0</b></div></div>
+<nav class="tabs">
+<button data-tab="articles" class="active">기사·편집국</button><button data-tab="reporters">기자단</button><button data-tab="comments">댓글</button><button data-tab="tips">제보</button><button data-tab="content">콘텐츠</button><button data-tab="polls">투표</button><button data-tab="market">경제정보</button><button data-tab="newsletter">뉴스레터</button><button data-tab="live">라이브</button><button data-tab="activity">활동기록</button>
 </nav>
-
-<section id="tab-articles" class="admin-panel admincols">
-<section class="box">
-<h2 id="formtitle">새 기사 작성</h2>
-<form id="articleform">
-<input id="articleid" type="hidden">
-<label>기사 제목<input id="title" required maxlength="180"></label>
-<label>부제목<input id="summary" maxlength="300"></label>
-<div class="twocol">
-<label>분야<select id="category" required>
-<option value="종합">종합</option><option value="학과">학과</option><option value="학급">학급</option><option value="사회">사회</option><option value="철도">철도</option><option value="게임">게임</option><option value="IT·기술">IT·기술</option><option value="문화·생활">문화·생활</option>
-</select></label>
-<label>상태<select id="status"><option value="draft">임시 저장</option><option value="published">발행</option></select></label>
+<section class="tab" id="tab-articles">
+<div class="grid">
+<form class="box" id="article-form"><h2 id="article-form-title">기사 작성</h2><input id="article-id" type="hidden">
+<label class="field">기사 제목<input id="article-title" maxlength="180" required></label><label class="field">부제목<input id="article-summary" maxlength="300"></label>
+<div class="row"><label class="field">카테고리<select id="article-category"><option>종합</option><option>학과</option><option>학급</option><option>사회</option><option>철도</option><option>게임</option><option>IT·기술</option><option>문화·생활</option></select></label><label class="field">발행 방식<select id="article-mode"><option value="draft">임시 저장</option><option value="submitted">편집 검토 요청</option><option value="published">즉시 발행</option><option value="scheduled">예약 발행</option></select></label></div>
+<label class="field">예약 발행 시각<input id="article-scheduled" type="datetime-local"></label><label class="field">대표 이미지<input id="article-image" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="field">기사 본문<textarea id="article-body" rows="14" required></textarea></label><label class="field">수정 사유<input id="article-revision-note" placeholder="예: 사실관계 및 통계 보완"></label><label class="field"><input id="article-featured" type="checkbox" style="display:inline;width:auto"> 메인 대표 기사</label>
+<button class="btn primary">저장</button><button class="btn" type="button" id="article-reset">새 기사</button><p class="msg" id="article-msg"></p></form>
+<div class="box"><h2>기사 편집국</h2><p class="muted">검토 요청 기사는 편집자 또는 관리자가 승인·발행할 수 있습니다.</p><div id="article-list">기사 목록을 불러오는 중입니다.</div></div>
 </div>
-<label>담당 기자<select id="author-id"><option value="">현재 로그인 계정</option></select></label>
-<label>기자 표시 이름<input id="author-name" placeholder="예: 홍길동 기자"></label>
-<label>대표 이미지<input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<label>기사 본문<textarea id="body" rows="12" required></textarea></label>
-<label class="check"><input id="featured" type="checkbox"> 메인 대표 기사</label>
-<button type="submit">저장하기</button><button type="button" id="reset" class="light">새 기사</button>
-</form><p id="formmsg" class="admin-message" aria-live="polite"></p>
 </section>
-<section class="box">
-<h2>기사 목록</h2><div id="list">목록을 불러오는 중입니다.</div>
-<hr><h2>속보 관리</h2>
-<form id="breakingform"><input id="breakingtext" placeholder="속보 문구" required><button type="submit">속보 게시</button><button type="button" id="clearbreaking" class="light">속보 해제</button></form>
-<p id="breakingmsg" class="admin-message" aria-live="polite"></p>
-</section>
-</section>
+<section class="tab" id="tab-reporters" hidden><div class="grid">
+<form class="box" id="reporter-form"><h2>기자 프로필 등록·수정</h2><label class="field">연결된 계정<select id="reporter-id"><option value="">기존 계정 선택</option></select></label><label class="field">기자명<input id="reporter-name" required></label><div class="row"><label class="field">부서<input id="reporter-dept"></label><label class="field">직책<input id="reporter-position"></label></div><label class="field">담당 분야<input id="reporter-beat"></label><label class="field">프로필 사진 URL<input id="reporter-photo" type="url"></label><label class="field">소개<textarea id="reporter-bio" rows="5"></textarea></label><label class="field"><input id="reporter-public" type="checkbox" checked style="display:inline;width:auto"> 기자단 공개</label><button class="btn primary">프로필 저장</button><p id="reporter-msg" class="msg"></p></form>
+<div class="box"><h2>등록 기자</h2><div id="reporter-list"></div></div></div></section>
+<section class="tab" id="tab-comments" hidden><div class="box"><h2>댓글 검토</h2><p class="muted">독자 댓글은 승인 후 기사에 공개됩니다.</p><div id="comment-admin-list"></div></div></section>
+<section class="tab" id="tab-tips" hidden><div class="box"><h2>뉴스 제보 관리</h2><div id="tips-list"></div></div></section>
+<section class="tab" id="tab-content" hidden><div class="grid">
+<form class="box" id="content-form"><h2>ECC 콘텐츠 등록</h2><input id="content-id" type="hidden"><label class="field">콘텐츠 유형<select id="content-type"><option value="photo">ECC PHOTO</option><option value="video">ECC VIDEO</option><option value="special">ECC SPECIAL</option><option value="graphic">ECC GRAPHIC</option><option value="issue">ECC ISSUE</option><option value="data">ECC DATA</option><option value="rail">ECC RAIL</option><option value="school">ECC SCHOOL</option></select></label><label class="field">제목<input id="content-title" required maxlength="180"></label><label class="field">요약<input id="content-summary" maxlength="300"></label><label class="field">본문·설명<textarea id="content-body" rows="7"></textarea></label><label class="field">이미지 URL<input id="content-image" type="url"></label><label class="field">영상·외부자료 URL<input id="content-url" type="url"></label><label class="field">연결 기사 ID (선택)<input id="content-article"></label><label class="field">공개 상태<select id="content-status"><option value="draft">임시 저장</option><option value="published">공개</option></select></label><button class="btn primary">콘텐츠 저장</button><button class="btn" type="button" id="content-reset">초기화</button><p id="content-msg" class="msg"></p></form>
+<div class="box"><h2>콘텐츠 목록</h2><div id="content-list"></div></div></div></section>
+<section class="tab" id="tab-polls" hidden><div class="grid">
+<form class="box" id="poll-form"><h2>독자 투표 생성</h2><label class="field">질문<input id="poll-question" required></label><label class="field">선택 항목 (한 줄에 하나씩)<textarea id="poll-options" rows="6" required></textarea></label><label class="field">마감 시각<input id="poll-end" type="datetime-local"></label><button class="btn primary">투표 생성</button><p id="poll-msg" class="msg"></p></form>
+<div class="box"><h2>투표 목록</h2><div id="poll-list"></div></div></div></section>
+<section class="tab" id="tab-market" hidden><div class="grid">
+<form class="box" id="market-form"><h2>ECC MARKET 지표 등록</h2><p class="muted">외부 시세 API를 연결하기 전까지는 출처와 기준 시각을 확인한 수치를 수동 등록할 수 있습니다. 실시간 값으로 표시하지 않습니다.</p><label class="field">종목 코드<input id="market-symbol" placeholder="KOSPI"></label><label class="field">표시 이름<input id="market-name" placeholder="코스피"></label><label class="field">값<input id="market-price" type="number" step="any" required></label><div class="row"><label class="field">변동값<input id="market-change" type="number" step="any"></label><label class="field">변동률(%)<input id="market-percent" type="number" step="any"></label></div><label class="field">출처<input id="market-source" required placeholder="출처 및 데이터 제공기관"></label><label class="field">기준 시각<input id="market-asof" type="datetime-local" required></label><button class="btn primary">지표 등록</button><p id="market-msg" class="msg"></p></form><div class="box"><h2>등록 지표</h2><div id="market-list"></div></div></div></section>
+<section class="tab" id="tab-newsletter" hidden><div class="box"><h2>뉴스레터 구독자</h2><p class="muted">이 패널은 구독 신청 내역을 관리합니다. 실제 이메일 발송은 별도 메일 발송 서비스 연동이 필요합니다.</p><div id="newsletter-list"></div></div></section>
 
-<section id="tab-reporters" class="admin-panel box" hidden>
-<h2>기자 프로필 관리</h2>
-<form id="reporter-form" class="admin-form">
-<input id="r-id" type="hidden">
-<label>연결 계정<select id="r-user"><option value="">계정 선택</option></select></label>
-<label>기자 이름<input id="r-name" required></label>
-<div class="twocol"><label>소속 부서<input id="r-dept" placeholder="사회부"></label><label>직책<input id="r-title" placeholder="취재기자"></label></div>
-<label>담당 분야<input id="r-beat" placeholder="사회·사건·사고"></label>
-<label>프로필 사진 URL<input id="r-photo" type="url"></label>
-<label>기자 소개<textarea id="r-bio" rows="4"></textarea></label>
-<label class="check"><input id="r-public" type="checkbox" checked> 공개 기자단에 표시</label>
-<button type="submit">기자 정보 저장</button><button type="button" id="r-reset" class="light">초기화</button>
-</form>
-<p id="reporter-msg" class="admin-message" aria-live="polite"></p><div id="reporter-admin-list"></div>
-</section>
-
-<section id="tab-tips" class="admin-panel box" hidden>
-<h2>뉴스 제보 관리</h2><p>접수된 제보는 관리자만 확인할 수 있습니다.</p>
-<div id="tip-admin-list">제보 목록을 불러오는 중입니다.</div>
-</section>
-
-<section id="tab-polls" class="admin-panel box" hidden>
-<h2>독자 투표 생성</h2>
-<form id="poll-form" class="admin-form">
-<label>질문<input id="poll-question" required></label>
-<label>선택 항목 (한 줄에 하나씩, 최소 2개)<textarea id="poll-options" rows="5" placeholder="찬성&#10;반대" required></textarea></label>
-<label>마감 시각<input id="poll-end" type="datetime-local"></label>
-<label class="check"><input id="poll-active" type="checkbox" checked> 공개</label>
-<button type="submit">투표 생성</button>
-</form>
-<p id="poll-admin-msg" class="admin-message" aria-live="polite"></p><div id="poll-admin-list"></div>
-</section>
-
-<section id="tab-stats" class="admin-panel box" hidden>
-<h2>운영 통계</h2><div id="stats-detail"></div>
-</section>
-</section>
-</main>
-</body>
-</html>
+<section class="tab" id="tab-live" hidden><div class="grid">
+<form class="box" id="live-event-form"><h2>ECC LIVE 이벤트</h2><label class="field">이벤트 제목<input id="live-title" required></label><label class="field">요약<input id="live-summary"></label><label class="field">상태<select id="live-status"><option value="draft">준비</option><option value="live">라이브</option><option value="ended">종료</option></select></label><button class="btn primary">이벤트 저장</button><p id="live-event-msg" class="msg"></p></form>
+<form class="box" id="live-update-form"><h2>타임라인 업데이트</h2><label class="field">이벤트<select id="live-event-select" required></select></label><label class="field">업데이트 내용<textarea id="live-update-body" rows="6" required></textarea></label><label class="field">공개 상태<select id="live-update-status"><option value="published">즉시 공개</option><option value="draft">임시 저장</option></select></label><button class="btn primary">업데이트 등록</button><p id="live-update-msg" class="msg"></p></form>
+</div><div class="box"><h2>라이브 이벤트 목록</h2><div id="live-admin-list"></div></div></section>
+<section class="tab" id="tab-activity" hidden><div class="box"><h2>최근 활동 기록</h2><div id="activity-list"></div></div></section>
+</section></main></body></html>
