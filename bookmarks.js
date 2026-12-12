@@ -1,2 +1,13 @@
-const C=window.ECC_CONFIG||{},db=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-document.addEventListener("DOMContentLoaded",async()=>{let {data:{user}}=await db.auth.getUser();if(!user){$("bookmark-list").innerHTML=`<p>저장한 기사를 보려면 로그인해야 합니다.</p><button id="login-bookmark">로그인</button>`;$("login-bookmark").onclick=async()=>{let email=prompt("이메일"),password=prompt("비밀번호");if(email&&password){let {error}=await db.auth.signInWithPassword({email,password});if(error)alert(error.message);else location.reload()}};return}let {data,error}=await db.from("bookmarks").select("article_id,articles(*)").eq("user_id",user.id).order("created_at",{ascending:false});if(error){$("bookmark-list").textContent=error.message;return}$("bookmark-list").innerHTML=(data||[]).map(x=>x.articles).filter(Boolean).map(a=>`<article class="item"><div><h3><a href="article.html?id=${a.id}">${esc(a.title)}</a></h3><p>${esc(a.summary)}</p></div></article>`).join("")||"저장한 기사가 없습니다."});
+(() => {
+const C=window.ECC_CONFIG||{},ready=!!(window.supabase&&C.SUPABASE_URL?.startsWith("https://")&&C.SUPABASE_ANON_KEY&&!C.SUPABASE_ANON_KEY.includes("YOUR_")),db=ready?supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY):null;
+const KEY="ecc_bookmarks_v1",$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ids=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch{return []}};
+async function load(){const saved=ids();if(!saved.length){$("saved").textContent="아직 북마크한 기사가 없습니다.";return}if(!db){$("saved").textContent="Supabase 연결 설정을 확인해 주세요.";return}
+const {data,error}=await db.from("articles").select("id,title,summary,category,cover_url,author_name,created_at").in("id",saved).eq("status","published");
+if(error){$("saved").textContent="기사를 불러오지 못했습니다: "+error.message;return}
+const rows=data||[];const ordered=saved.map(id=>rows.find(x=>x.id===id)).filter(Boolean);
+$("saved").innerHTML=ordered.map(a=>`<article class="item"><div class="thumb">${a.cover_url?`<img src="${esc(a.cover_url)}" alt="">`:"ECC"}</div><div><small class="cat">${esc(a.category)}</small><h3><a href="article.html?id=${encodeURIComponent(a.id)}">${esc(a.title)}</a></h3><div class="meta">${esc(a.author_name||"전자중앙통신")} · ${new Date(a.created_at).toLocaleDateString("ko-KR")}</div></div><button class="remove" data-id="${a.id}">삭제</button></article>`).join("")||"저장된 공개 기사가 없습니다.";
+document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{localStorage.setItem(KEY,JSON.stringify(ids().filter(x=>x!==b.dataset.id)));load()});
+}
+document.addEventListener("DOMContentLoaded",load);
+})();
