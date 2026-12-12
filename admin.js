@@ -120,13 +120,23 @@ async function savePoll(e){
  await must(db.from("poll_options").insert(labels.map((label,i)=>({poll_id:p.id,label,sort_order:i}))));$("poll-form").reset();note("poll-msg","투표를 생성했습니다.");await polls()
  }catch(e){note("poll-msg","생성 실패: "+e.message)}}
 async function market(){
- const {data}=await must(db.from("market_quotes").select("*").order("as_of",{ascending:false}).limit(100));
- $("market-list").innerHTML=(data||[]).map(q=>`<div class="entry"><b>${esc(q.name)} (${esc(q.symbol)})</b><small>${Number(q.price).toLocaleString("ko-KR")} · ${q.change_percent==null?"":Number(q.change_percent).toFixed(2)+"%"} · ${esc(q.source)} · ${new Date(q.as_of).toLocaleString("ko-KR")}</small></div>`).join("")||"등록된 경제 지표가 없습니다.";
+ const {data}=await must(db.from("products").select("*").order("created_at",{ascending:false}).limit(200));
+ $("market-list").innerHTML=(data||[]).map(p=>`<div class="entry"><b>${esc(p.name)}</b><small>${esc(p.category)} · ${Number(p.price).toLocaleString("ko-KR")}원 · 재고 ${p.stock} · ${p.is_active?"판매 중":"판매 중지"}</small><div class="entry-actions"><button class="btn" data-product-edit="${p.id}">수정</button><button class="btn danger" data-product-toggle="${p.id}" data-active="${p.is_active}">${p.is_active?"판매 중지":"판매 재개"}</button></div></div>`).join("")||"등록된 상품이 없습니다.";
+ $("market-list").querySelectorAll("[data-product-edit]").forEach(b=>b.onclick=()=>{const p=data.find(x=>x.id===b.dataset.productEdit);$("product-id").value=p.id;$("product-name").value=p.name;$("product-category").value=p.category;$("product-description").value=p.description||"";$("product-price").value=p.price;$("product-image").value=p.image_url||"";$("product-stock").value=p.stock;$("product-active").checked=p.is_active;window.scrollTo({top:0,behavior:"smooth"})});
+ $("market-list").querySelectorAll("[data-product-toggle]").forEach(b=>b.onclick=async()=>{try{await must(db.from("products").update({is_active:b.dataset.active!=="true",updated_at:new Date().toISOString()}).eq("id",b.dataset.productToggle));await market()}catch(e){alert("상품 상태 변경 실패: "+e.message)}});
+ const {data:orders,error}=await db.from("orders").select("*,order_items(*)").order("created_at",{ascending:false}).limit(100);
+ if(error){$("market-orders").textContent="주문 조회 실패: "+error.message;return}
+ const labels={received:"접수",confirmed:"확인",preparing:"상품 준비",shipped:"배송 중",completed:"완료",cancelled:"취소"};
+ $("market-orders").innerHTML=(orders||[]).map(o=>`<div class="entry"><b>주문 ${esc(o.id.slice(0,8))} · ${esc(o.buyer_name)}</b><small>${new Date(o.created_at).toLocaleString("ko-KR")} · ${esc(o.buyer_phone)} · ${Number(o.total_amount).toLocaleString("ko-KR")}원</small><p>${esc(o.shipping_address)}</p><p>${(o.order_items||[]).map(x=>`${esc(x.product_name)} × ${x.quantity}`).join("<br>")}</p><div class="row"><select data-order-status="${o.id}">${Object.entries(labels).map(([v,t])=>`<option value="${v}" ${o.status===v?"selected":""}>${t}</option>`).join("")}</select><button class="btn" data-order-save="${o.id}">상태 저장</button></div></div>`).join("")||"접수된 주문이 없습니다.";
+ $("market-orders").querySelectorAll("[data-order-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.orderSave,status=$(`order-status-${id}`);const select=document.querySelector(`[data-order-status="${id}"]`);try{await must(db.from("orders").update({status:select.value}).eq("id",id));await market()}catch(e){alert("주문 상태 변경 실패: "+e.message)}});
 }
 async function saveMarket(e){
- e.preventDefault();try{const p={symbol:$("market-symbol").value.trim().toUpperCase(),name:$("market-name").value.trim(),price:Number($("market-price").value),change_value:$("market-change").value===""?null:Number($("market-change").value),change_percent:$("market-percent").value===""?null:Number($("market-percent").value),source:$("market-source").value.trim(),as_of:new Date($("market-asof").value).toISOString(),is_visible:true,created_by:user.id};
- await must(db.from("market_quotes").insert(p));$("market-form").reset();note("market-msg","경제 지표를 등록했습니다.");await market()
- }catch(e){note("market-msg","등록 실패: "+e.message)}}
+ e.preventDefault();try{
+  const id=$("product-id").value,p={name:$("product-name").value.trim(),category:$("product-category").value,description:$("product-description").value.trim(),price:Number($("product-price").value),image_url:$("product-image").value.trim()||null,stock:Number($("product-stock").value),is_active:$("product-active").checked,updated_at:new Date().toISOString()};
+  if(id)await must(db.from("products").update(p).eq("id",id));else await must(db.from("products").insert(p));
+  $("market-form").reset();$("product-id").value="";$("product-active").checked=true;note("market-msg","상품을 저장했습니다.");await market()
+ }catch(e){note("market-msg","저장 실패: "+e.message)}
+}
 async function newsletter(){
  const {data}=await must(db.from("newsletter_subscribers").select("email,status,created_at").order("created_at",{ascending:false}).limit(500));
  $("newsletter-list").innerHTML=(data||[]).map(x=>`<div class="entry">${esc(x.email)} <span class="pill">${esc(x.status)}</span><small>${new Date(x.created_at).toLocaleString("ko-KR")}</small></div>`).join("")||"구독자가 없습니다.";
@@ -156,7 +166,7 @@ async function init(){
  $("article-form").onsubmit=saveArticle;$("article-reset").onclick=resetArticle;
  $("reporter-form").onsubmit=saveReporter;$("content-form").onsubmit=async e=>{e.preventDefault();try{const id=$("content-id").value,status=$("content-status").value,p={content_type:$("content-type").value,title:$("content-title").value.trim(),summary:$("content-summary").value.trim(),body:$("content-body").value,image_url:$("content-image").value.trim()||null,content_url:$("content-url").value.trim()||null,article_id:$("content-article").value.trim()||null,status,created_by:user.id,updated_at:new Date().toISOString(),published_at:status==="published"?new Date().toISOString():null};if(id)await must(db.from("content_items").update(p).eq("id",id));else await must(db.from("content_items").insert(p));$("content-form").reset();$("content-id").value="";note("content-msg","콘텐츠를 저장했습니다.");await content()}catch(e){note("content-msg","저장 실패: "+e.message)}};
  $("content-reset").onclick=()=>{$("content-form").reset();$("content-id").value=""};
- $("poll-form").onsubmit=savePoll;$("market-form").onsubmit=saveMarket;$("live-event-form").onsubmit=saveLiveEvent;$("live-update-form").onsubmit=saveLiveUpdate;
+ $("poll-form").onsubmit=savePoll;$("market-form").onsubmit=saveMarket;$("product-reset").onclick=()=>{$("market-form").reset();$("product-id").value="";$("product-active").checked=true};$("live-event-form").onsubmit=saveLiveEvent;$("live-update-form").onsubmit=saveLiveUpdate;
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tabs(b.dataset.tab));
  const {data:{session}}=await db.auth.getSession();if(session){user=session.user;await openDashboard()}
 }
