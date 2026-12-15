@@ -78,11 +78,12 @@ async function authPanel(){
  if(sessionUser){
   await migrateLocalBookmarks();
   $("comment-auth").innerHTML=`<p class="status">${esc(sessionUser.email||"로그인 사용자")} 계정으로 이용 중입니다. <button type="button" id="comment-logout" class="light">로그아웃</button></p>`;
-  $("comment-form").hidden=false;$("comment-logout").onclick=async()=>{await db.auth.signOut();location.reload()};
+  const commentForm=$("comment-form"),logoutButton=$("comment-logout");if(commentForm)commentForm.hidden=false;if(logoutButton)logoutButton.onclick=async()=>{await db.auth.signOut();location.reload()};
  }else{
   $("comment-auth").innerHTML=`<div class="auth-inline"><p>공감과 댓글은 로그인 후 이용할 수 있습니다.</p><form id="reader-login"><input id="reader-email" type="email" placeholder="이메일" required><input id="reader-password" type="password" placeholder="비밀번호" required minlength="6><button>로그인</button><button type="button" id="reader-signup" class="light">회원가입</button></form></div>`;
-  $("reader-login").onsubmit=async e=>{e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$("reader-email").value.trim(),password:$("reader-password").value});message("comment-message",error?"로그인 실패: "+error.message:"로그인되었습니다.",!!error);if(!error)location.reload()};
-  $("reader-signup").onclick=async()=>{const {error}=await db.auth.signUp({email:$("reader-email").value.trim(),password:$("reader-password").value});message("comment-message",error?"회원가입 실패: "+error.message:"가입 요청을 보냈습니다. 이메일 인증이 설정되어 있다면 메일함을 확인해 주세요.",!!error)};
+  const loginForm=$("reader-login"),signupButton=$("reader-signup");
+  if(loginForm)loginForm.onsubmit=async e=>{e.preventDefault();const email=$("reader-email")?.value?.trim()||"",password=$("reader-password")?.value||"";const {error}=await db.auth.signInWithPassword({email,password});message("comment-message",error?"로그인 실패: "+error.message:"로그인되었습니다.",!!error);if(!error)location.reload()};
+  if(signupButton)signupButton.onclick=async()=>{const email=$("reader-email")?.value?.trim()||"",password=$("reader-password")?.value||"";const {error}=await db.auth.signUp({email,password});message("comment-message",error?"회원가입 실패: "+error.message:"가입 요청을 보냈습니다. 이메일 인증이 설정되어 있다면 메일함을 확인해 주세요.",!!error)};
  }
 }
 async function loadComments(){
@@ -111,7 +112,7 @@ async function init(){
  document.title=a.title+" | 전자중앙통신";$("actions").hidden=false;
  await db.rpc("increment_article_views",{article_id_input:id});
  await authPanel();await refreshEngagement();await loadComments();await loadRelated();
- $("bookmark").onclick=toggleBookmark;$("like").onclick=toggleLike;$("share").onclick=share;$("copy").onclick=copyLink;$("comment-form").onsubmit=sendComment;
+ const bind=(id,handler,event="onclick")=>{const el=$(id);if(el)el[event]=handler};bind("bookmark",toggleBookmark);bind("like",toggleLike);bind("share",share);bind("copy",copyLink);bind("comment-form",sendComment,"onsubmit");
 }
 document.addEventListener("DOMContentLoaded",()=>{if(db)init().catch(e=>{console.error(e);message("message","페이지를 준비하는 중 오류가 발생했습니다: "+e.message,true)})});
 })();
